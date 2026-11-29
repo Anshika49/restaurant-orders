@@ -1,0 +1,161 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  MANAGER
+  WAITER
+}
+
+enum OrderStatus {
+  PLACED
+  ACCEPTED
+  PREPARING
+  READY
+  SERVED
+  CANCELLED
+}
+
+enum OrderLineStatus {
+  ACTIVE
+  PREPARING
+  SERVED
+  VOIDED
+}
+
+enum OrderEventType {
+  ORDER_CREATED
+  LINE_ADDED
+  LINE_VOIDED
+  STATUS_CHANGED
+  COLLABORATOR_ADDED
+  COLLABORATOR_REMOVED
+  ALERT_ACKNOWLEDGED
+  ORDER_SERVED
+  ORDER_ARCHIVED
+  ORDER_RESTORED
+}
+
+model User {
+  // Must match the UUID of the corresponding Supabase Auth user in auth.users.
+  id        String   @id @db.Uuid
+  email     String   @unique
+  name      String
+  role      Role
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  primaryOrders       Order[]             @relation("PrimaryWaiterOrders")
+  collaboratingOrders OrderCollaborator[] @relation("CollaboratorUser")
+  addedCollaborators  OrderCollaborator[] @relation("CollaboratorAddedBy")
+  createdOrderLines   OrderLine[]         @relation("OrderLineCreatedBy")
+  voidedOrderLines    OrderLine[]         @relation("OrderLineVoidedBy")
+  orderEvents         OrderEvent[]        @relation("OrderEventActor")
+
+  @@map("users")
+}
+
+model MenuItem {
+  // Prices are stored in integer paise (INR), never floating-point.
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  pricePaise  Int       @map("price_paise")
+  isAvailable Boolean   @default(true) @map("is_available")
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  orderLines OrderLine[]
+
+  @@index([isAvailable, archivedAt])
+  @@map("menu_items")
+}
+
+model Order {
+  id                  String      @id @default(uuid()) @db.Uuid
+  orderNumber         String      @unique @map("order_number")
+  tableNumber         Int         @map("table_number")
+  primaryWaiterId     String      @map("primary_waiter_id") @db.Uuid
+  status              OrderStatus @default(PLACED)
+  placedAt            DateTime    @default(now()) @map("placed_at") @db.Timestamptz(6)
+  servedAt            DateTime?   @map("served_at") @db.Timestamptz(6)
+  archivedAt          DateTime?   @map("archived_at") @db.Timestamptz(6)
+  alertAcknowledgedAt DateTime?   @map("alert_acknowledged_at") @db.Timestamptz(6)
+  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  primaryWaiter User                @relation("PrimaryWaiterOrders", fields: [primaryWaiterId], references: [id], onDelete: Restrict)
+  collaborators OrderCollaborator[]
+  lines         OrderLine[]
+  events        OrderEvent[]
+
+  @@index([primaryWaiterId])
+  @@index([status, archivedAt])
+  @@index([tableNumber, archivedAt])
+  @@index([placedAt])
+  @@map("orders")
+}
+
+model OrderCollaborator {
+  orderId String   @map("order_id") @db.Uuid
+  userId  String   @map("user_id") @db.Uuid
+  addedBy String   @map("added_by") @db.Uuid
+  addedAt DateTime @default(now()) @map("added_at") @db.Timestamptz(6)
+
+  order       Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  user        User  @relation("CollaboratorUser", fields: [userId], references: [id], onDelete: Restrict)
+  addedByUser User  @relation("CollaboratorAddedBy", fields: [addedBy], references: [id], onDelete: Restrict)
+
+  @@id([orderId, userId])
+  @@index([userId])
+  @@index([addedBy])
+  @@map("order_collaborators")
+}
+
+model OrderLine {
+  id             String          @id @default(uuid()) @db.Uuid
+  orderId        String          @map("order_id") @db.Uuid
+  menuItemId     String          @map("menu_item_id") @db.Uuid
+  itemName       String          @map("item_name")
+  unitPricePaise Int             @map("unit_price_paise")
+  quantity       Int
+  instructions   String?
+  status         OrderLineStatus @default(ACTIVE)
+  voidReason     String?         @map("void_reason")
+  voidedAt       DateTime?       @map("voided_at") @db.Timestamptz(6)
+  voidedBy       String?         @map("voided_by") @db.Uuid
+  createdBy      String          @map("created_by") @db.Uuid
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  menuItem      MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+  createdByUser User     @relation("OrderLineCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  voidedByUser  User?    @relation("OrderLineVoidedBy", fields: [voidedBy], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([menuItemId])
+  @@index([createdBy])
+  @@index([voidedBy])
+  @@map("order_lines")
+}
+
+model OrderEvent {
+  id        BigInt         @id @default(autoincrement())
+  orderId   String         @map("order_id") @db.Uuid
+  eventType OrderEventType @map("event_type")
+  actorId   String         @map("actor_id") @db.Uuid
+  details   Json?
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  actor User  @relation("OrderEventActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([orderId, createdAt])
+  @@index([actorId])
+  @@map("order_events")
+}
+
