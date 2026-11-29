@@ -63,40 +63,7 @@ async function DashboardContent() {
         </dl>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs dark:border-stone-800 dark:bg-stone-900">
-          <div className="flex items-center gap-2.5 text-stone-900 dark:text-stone-100">
-            <UserCheck className="h-5 w-5 text-amber-700 dark:text-amber-400" />
-            <h2 className="text-base font-semibold">Dashboard</h2>
-          </div>
-          <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
-            Authentication and protected routing are active. Shift summaries and
-            operational metrics will be added in later phases.
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-dashed border-stone-300 bg-white/70 p-5 dark:border-stone-800 dark:bg-stone-900/50">
-          <div className="flex items-center gap-2.5 text-stone-700 dark:text-stone-300">
-            <ClipboardList className="h-5 w-5 text-stone-400" />
-            <h2 className="text-base font-semibold">Orders</h2>
-          </div>
-          <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
-            Placeholder module. Table order creation, collaboration, and line
-            tracking will be built in upcoming phases.
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-dashed border-stone-300 bg-white/70 p-5 dark:border-stone-800 dark:bg-stone-900/50">
-          <div className="flex items-center gap-2.5 text-stone-700 dark:text-stone-300">
-            <BookOpen className="h-5 w-5 text-stone-400" />
-            <h2 className="text-base font-semibold">Menu</h2>
-          </div>
-          <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
-            Placeholder module. Menu item management and availability controls
-            will be built in upcoming phases.
-          </p>
-        </div>
-      </section>
+     
     </div>
   );
 }
