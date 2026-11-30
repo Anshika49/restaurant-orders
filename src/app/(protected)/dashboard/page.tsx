@@ -1,22 +1,21 @@
+
 import { Suspense } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  BookOpen,
-  ClipboardList,
-  Clock,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowRight, ShieldCheck } from "lucide-react";
 import { Role } from "@/generated/prisma/enums";
 import { getServerAuthContext } from "@/lib/auth/server";
+import { listOrders } from "@/lib/orders/service";
 
 const ROLE_DESCRIPTIONS: Record<Role, string> = {
-  MANAGER:
-    "You are signed in as a Manager.",
-  WAITER:
-    "You are signed in as a Waiter.",
+  MANAGER: "You are signed in as a Manager.",
+  WAITER: "You are signed in as a Waiter.",
 };
 
+const formatCurrency = (paise: number) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+  }).format(paise / 100);
 
 async function DashboardContent() {
   const authResult = await getServerAuthContext();
@@ -28,6 +27,9 @@ async function DashboardContent() {
   const { user } = authResult;
   const roleLabel = user.role === Role.MANAGER ? "Manager" : "Waiter";
 
+  const orders = await listOrders(user.id, user.role);
+  const recentOrders = orders.slice(0, 2);
+
   return (
     <div className="space-y-6">
       <section className="rounded-xl border border-stone-200 bg-white p-6 shadow-xs dark:border-stone-800 dark:bg-stone-900">
@@ -36,9 +38,11 @@ async function DashboardContent() {
             <p className="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
               Dashboard
             </p>
+
             <h1 className="text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-50">
               Welcome, {user.name}
             </h1>
+
             <p className="max-w-2xl text-sm leading-relaxed text-stone-600 dark:text-stone-400">
               {ROLE_DESCRIPTIONS[user.role]}
             </p>
@@ -49,6 +53,81 @@ async function DashboardContent() {
             <span>{roleLabel}</span>
           </span>
         </div>
+      </section>
+
+      <section className="rounded-xl border border-stone-200 bg-white p-6 shadow-xs dark:border-stone-800 dark:bg-stone-900">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-50">
+              Recent Orders
+            </h2>
+            <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+              Your latest restaurant orders
+            </p>
+          </div>
+
+          <Link
+            href="/orders"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-amber-700 hover:text-amber-800 dark:text-amber-400"
+          >
+            View all orders
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+
+        {recentOrders.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-stone-300 px-4 py-10 text-center dark:border-stone-700">
+            <p className="text-sm font-medium text-stone-700 dark:text-stone-300">
+              No orders yet
+            </p>
+            <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+              Orders you create will appear here.
+            </p>
+            <Link
+              href="/orders"
+              className="mt-4 inline-flex text-sm font-semibold text-amber-700 hover:underline dark:text-amber-400"
+            >
+              Go to Orders
+            </Link>
+          </div>
+        ) : (
+          <div className="divide-y divide-stone-100 dark:divide-stone-800">
+            {recentOrders.map((order) => (
+              <Link
+                key={order.id}
+                href={`/orders/${order.id}`}
+                className="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0 hover:bg-stone-50 dark:hover:bg-stone-800/50"
+              >
+                <div className="min-w-0 space-y-1">
+                  <p className="font-semibold text-stone-900 dark:text-stone-100">
+                    Order #{order.orderNumber}
+                  </p>
+                  <p className="text-sm text-stone-500 dark:text-stone-400">
+                    Table {order.tableNumber} · {order.primaryWaiterName}
+                  </p>
+                  <p className="text-xs text-stone-400">
+                    {new Date(order.placedAt).toLocaleString("en-IN", {
+                      timeZone: "Asia/Kolkata",
+                      day: "2-digit",
+                      month: "short",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </p>
+                </div>
+
+                <div className="shrink-0 text-right">
+                  <p className="font-semibold text-stone-900 dark:text-stone-100">
+                    {formatCurrency(order.totalPaise)}
+                  </p>
+                  <p className="mt-1 text-xs font-medium text-stone-500 dark:text-stone-400">
+                    {order.status.replaceAll("_", " ")}
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );
