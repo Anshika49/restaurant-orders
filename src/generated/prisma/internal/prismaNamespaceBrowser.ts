@@ -103,6 +103,7 @@ export type MenuItemScalarFieldEnum = (typeof MenuItemScalarFieldEnum)[keyof typ
 export const OrderScalarFieldEnum = {
   id: 'id',
   orderNumber: 'orderNumber',
+  idempotencyKey: 'idempotencyKey',
   tableNumber: 'tableNumber',
   primaryWaiterId: 'primaryWaiterId',
   status: 'status',

@@ -31,13 +31,6 @@ export function UpdateQuantityDialog({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (open) {
-      setQuantity(currentQuantity);
-      setError(null);
-    }
-  }, [open, currentQuantity]);
-
-  useEffect(() => {
     if (!open) return;
     function handleKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();

@@ -26,13 +26,6 @@ export function VoidLineDialog({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open) {
-      setVoidReason("");
-      setError(null);
-    }
-  }, [open]);
-
-  useEffect(() => {
     if (!open) return;
     function handleKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();

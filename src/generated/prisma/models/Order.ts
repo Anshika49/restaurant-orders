@@ -37,6 +37,7 @@ export type OrderSumAggregateOutputType = {
 export type OrderMinAggregateOutputType = {
   id: string | null
   orderNumber: string | null
+  idempotencyKey: string | null
   tableNumber: number | null
   primaryWaiterId: string | null
   status: $Enums.OrderStatus | null
@@ -50,6 +51,7 @@ export type OrderMinAggregateOutputType = {
 export type OrderMaxAggregateOutputType = {
   id: string | null
   orderNumber: string | null
+  idempotencyKey: string | null
   tableNumber: number | null
   primaryWaiterId: string | null
   status: $Enums.OrderStatus | null
@@ -63,6 +65,7 @@ export type OrderMaxAggregateOutputType = {
 export type OrderCountAggregateOutputType = {
   id: number
   orderNumber: number
+  idempotencyKey: number
   tableNumber: number
   primaryWaiterId: number
   status: number
@@ -86,6 +89,7 @@ export type OrderSumAggregateInputType = {
 export type OrderMinAggregateInputType = {
   id?: true
   orderNumber?: true
+  idempotencyKey?: true
   tableNumber?: true
   primaryWaiterId?: true
   status?: true
@@ -99,6 +103,7 @@ export type OrderMinAggregateInputType = {
 export type OrderMaxAggregateInputType = {
   id?: true
   orderNumber?: true
+  idempotencyKey?: true
   tableNumber?: true
   primaryWaiterId?: true
   status?: true
@@ -112,6 +117,7 @@ export type OrderMaxAggregateInputType = {
 export type OrderCountAggregateInputType = {
   id?: true
   orderNumber?: true
+  idempotencyKey?: true
   tableNumber?: true
   primaryWaiterId?: true
   status?: true
@@ -212,6 +218,7 @@ export type OrderGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalAr
 export type OrderGroupByOutputType = {
   id: string
   orderNumber: string
+  idempotencyKey: string | null
   tableNumber: number
   primaryWaiterId: string
   status: $Enums.OrderStatus
@@ -248,6 +255,7 @@ export type OrderWhereInput = {
   NOT?: Prisma.OrderWhereInput | Prisma.OrderWhereInput[]
   id?: Prisma.UuidFilter<"Order"> | string
   orderNumber?: Prisma.StringFilter<"Order"> | string
+  idempotencyKey?: Prisma.StringNullableFilter<"Order"> | string | null
   tableNumber?: Prisma.IntFilter<"Order"> | number
   primaryWaiterId?: Prisma.UuidFilter<"Order"> | string
   status?: Prisma.EnumOrderStatusFilter<"Order"> | $Enums.OrderStatus
@@ -265,6 +273,7 @@ export type OrderWhereInput = {
 export type OrderOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   orderNumber?: Prisma.SortOrder
+  idempotencyKey?: Prisma.SortOrderInput | Prisma.SortOrder
   tableNumber?: Prisma.SortOrder
   primaryWaiterId?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -282,6 +291,7 @@ export type OrderOrderByWithRelationInput = {
 export type OrderWhereUniqueInput = Prisma.AtLeast<{
   id?: string
   orderNumber?: string
+  idempotencyKey?: string
   AND?: Prisma.OrderWhereInput | Prisma.OrderWhereInput[]
   OR?: Prisma.OrderWhereInput[]
   NOT?: Prisma.OrderWhereInput | Prisma.OrderWhereInput[]
@@ -297,11 +307,12 @@ export type OrderWhereUniqueInput = Prisma.AtLeast<{
   collaborators?: Prisma.OrderCollaboratorListRelationFilter
   lines?: Prisma.OrderLineListRelationFilter
   events?: Prisma.OrderEventListRelationFilter
-}, "id" | "orderNumber">
+}, "id" | "orderNumber" | "idempotencyKey">
 
 export type OrderOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   orderNumber?: Prisma.SortOrder
+  idempotencyKey?: Prisma.SortOrderInput | Prisma.SortOrder
   tableNumber?: Prisma.SortOrder
   primaryWaiterId?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -323,6 +334,7 @@ export type OrderScalarWhereWithAggregatesInput = {
   NOT?: Prisma.OrderScalarWhereWithAggregatesInput | Prisma.OrderScalarWhereWithAggregatesInput[]
   id?: Prisma.UuidWithAggregatesFilter<"Order"> | string
   orderNumber?: Prisma.StringWithAggregatesFilter<"Order"> | string
+  idempotencyKey?: Prisma.StringNullableWithAggregatesFilter<"Order"> | string | null
   tableNumber?: Prisma.IntWithAggregatesFilter<"Order"> | number
   primaryWaiterId?: Prisma.UuidWithAggregatesFilter<"Order"> | string
   status?: Prisma.EnumOrderStatusWithAggregatesFilter<"Order"> | $Enums.OrderStatus
@@ -336,6 +348,7 @@ export type OrderScalarWhereWithAggregatesInput = {
 export type OrderCreateInput = {
   id?: string
   orderNumber: string
+  idempotencyKey?: string | null
   tableNumber: number
   status?: $Enums.OrderStatus
   placedAt?: Date | string
@@ -352,6 +365,7 @@ export type OrderCreateInput = {
 export type OrderUncheckedCreateInput = {
   id?: string
   orderNumber: string
+  idempotencyKey?: string | null
   tableNumber: number
   primaryWaiterId: string
   status?: $Enums.OrderStatus
@@ -368,6 +382,7 @@ export type OrderUncheckedCreateInput = {
 export type OrderUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tableNumber?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
   placedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -384,6 +399,7 @@ export type OrderUpdateInput = {
 export type OrderUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tableNumber?: Prisma.IntFieldUpdateOperationsInput | number
   primaryWaiterId?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
@@ -400,6 +416,7 @@ export type OrderUncheckedUpdateInput = {
 export type OrderCreateManyInput = {
   id?: string
   orderNumber: string
+  idempotencyKey?: string | null
   tableNumber: number
   primaryWaiterId: string
   status?: $Enums.OrderStatus
@@ -413,6 +430,7 @@ export type OrderCreateManyInput = {
 export type OrderUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tableNumber?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
   placedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -425,6 +443,7 @@ export type OrderUpdateManyMutationInput = {
 export type OrderUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tableNumber?: Prisma.IntFieldUpdateOperationsInput | number
   primaryWaiterId?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
@@ -448,6 +467,7 @@ export type OrderOrderByRelationAggregateInput = {
 export type OrderCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   orderNumber?: Prisma.SortOrder
+  idempotencyKey?: Prisma.SortOrder
   tableNumber?: Prisma.SortOrder
   primaryWaiterId?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -465,6 +485,7 @@ export type OrderAvgOrderByAggregateInput = {
 export type OrderMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   orderNumber?: Prisma.SortOrder
+  idempotencyKey?: Prisma.SortOrder
   tableNumber?: Prisma.SortOrder
   primaryWaiterId?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -478,6 +499,7 @@ export type OrderMaxOrderByAggregateInput = {
 export type OrderMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   orderNumber?: Prisma.SortOrder
+  idempotencyKey?: Prisma.SortOrder
   tableNumber?: Prisma.SortOrder
   primaryWaiterId?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -539,6 +561,10 @@ export type OrderUncheckedUpdateManyWithoutPrimaryWaiterNestedInput = {
   deleteMany?: Prisma.OrderScalarWhereInput | Prisma.OrderScalarWhereInput[]
 }
 
+export type NullableStringFieldUpdateOperationsInput = {
+  set?: string | null
+}
+
 export type EnumOrderStatusFieldUpdateOperationsInput = {
   set?: $Enums.OrderStatus
 }
@@ -588,6 +614,7 @@ export type OrderUpdateOneRequiredWithoutEventsNestedInput = {
 export type OrderCreateWithoutPrimaryWaiterInput = {
   id?: string
   orderNumber: string
+  idempotencyKey?: string | null
   tableNumber: number
   status?: $Enums.OrderStatus
   placedAt?: Date | string
@@ -603,6 +630,7 @@ export type OrderCreateWithoutPrimaryWaiterInput = {
 export type OrderUncheckedCreateWithoutPrimaryWaiterInput = {
   id?: string
   orderNumber: string
+  idempotencyKey?: string | null
   tableNumber: number
   status?: $Enums.OrderStatus
   placedAt?: Date | string
@@ -647,6 +675,7 @@ export type OrderScalarWhereInput = {
   NOT?: Prisma.OrderScalarWhereInput | Prisma.OrderScalarWhereInput[]
   id?: Prisma.UuidFilter<"Order"> | string
   orderNumber?: Prisma.StringFilter<"Order"> | string
+  idempotencyKey?: Prisma.StringNullableFilter<"Order"> | string | null
   tableNumber?: Prisma.IntFilter<"Order"> | number
   primaryWaiterId?: Prisma.UuidFilter<"Order"> | string
   status?: Prisma.EnumOrderStatusFilter<"Order"> | $Enums.OrderStatus
@@ -660,6 +689,7 @@ export type OrderScalarWhereInput = {
 export type OrderCreateWithoutCollaboratorsInput = {
   id?: string
   orderNumber: string
+  idempotencyKey?: string | null
   tableNumber: number
   status?: $Enums.OrderStatus
   placedAt?: Date | string
@@ -675,6 +705,7 @@ export type OrderCreateWithoutCollaboratorsInput = {
 export type OrderUncheckedCreateWithoutCollaboratorsInput = {
   id?: string
   orderNumber: string
+  idempotencyKey?: string | null
   tableNumber: number
   primaryWaiterId: string
   status?: $Enums.OrderStatus
@@ -706,6 +737,7 @@ export type OrderUpdateToOneWithWhereWithoutCollaboratorsInput = {
 export type OrderUpdateWithoutCollaboratorsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tableNumber?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
   placedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -721,6 +753,7 @@ export type OrderUpdateWithoutCollaboratorsInput = {
 export type OrderUncheckedUpdateWithoutCollaboratorsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tableNumber?: Prisma.IntFieldUpdateOperationsInput | number
   primaryWaiterId?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
@@ -736,6 +769,7 @@ export type OrderUncheckedUpdateWithoutCollaboratorsInput = {
 export type OrderCreateWithoutLinesInput = {
   id?: string
   orderNumber: string
+  idempotencyKey?: string | null
   tableNumber: number
   status?: $Enums.OrderStatus
   placedAt?: Date | string
@@ -751,6 +785,7 @@ export type OrderCreateWithoutLinesInput = {
 export type OrderUncheckedCreateWithoutLinesInput = {
   id?: string
   orderNumber: string
+  idempotencyKey?: string | null
   tableNumber: number
   primaryWaiterId: string
   status?: $Enums.OrderStatus
@@ -782,6 +817,7 @@ export type OrderUpdateToOneWithWhereWithoutLinesInput = {
 export type OrderUpdateWithoutLinesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tableNumber?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
   placedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -797,6 +833,7 @@ export type OrderUpdateWithoutLinesInput = {
 export type OrderUncheckedUpdateWithoutLinesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tableNumber?: Prisma.IntFieldUpdateOperationsInput | number
   primaryWaiterId?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
@@ -812,6 +849,7 @@ export type OrderUncheckedUpdateWithoutLinesInput = {
 export type OrderCreateWithoutEventsInput = {
   id?: string
   orderNumber: string
+  idempotencyKey?: string | null
   tableNumber: number
   status?: $Enums.OrderStatus
   placedAt?: Date | string
@@ -827,6 +865,7 @@ export type OrderCreateWithoutEventsInput = {
 export type OrderUncheckedCreateWithoutEventsInput = {
   id?: string
   orderNumber: string
+  idempotencyKey?: string | null
   tableNumber: number
   primaryWaiterId: string
   status?: $Enums.OrderStatus
@@ -858,6 +897,7 @@ export type OrderUpdateToOneWithWhereWithoutEventsInput = {
 export type OrderUpdateWithoutEventsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tableNumber?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
   placedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -873,6 +913,7 @@ export type OrderUpdateWithoutEventsInput = {
 export type OrderUncheckedUpdateWithoutEventsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tableNumber?: Prisma.IntFieldUpdateOperationsInput | number
   primaryWaiterId?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
@@ -888,6 +929,7 @@ export type OrderUncheckedUpdateWithoutEventsInput = {
 export type OrderCreateManyPrimaryWaiterInput = {
   id?: string
   orderNumber: string
+  idempotencyKey?: string | null
   tableNumber: number
   status?: $Enums.OrderStatus
   placedAt?: Date | string
@@ -900,6 +942,7 @@ export type OrderCreateManyPrimaryWaiterInput = {
 export type OrderUpdateWithoutPrimaryWaiterInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tableNumber?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
   placedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -915,6 +958,7 @@ export type OrderUpdateWithoutPrimaryWaiterInput = {
 export type OrderUncheckedUpdateWithoutPrimaryWaiterInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tableNumber?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
   placedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -930,6 +974,7 @@ export type OrderUncheckedUpdateWithoutPrimaryWaiterInput = {
 export type OrderUncheckedUpdateManyWithoutPrimaryWaiterInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tableNumber?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.EnumOrderStatusFieldUpdateOperationsInput | $Enums.OrderStatus
   placedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -991,6 +1036,7 @@ export type OrderCountOutputTypeCountEventsArgs<ExtArgs extends runtime.Types.Ex
 export type OrderSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   orderNumber?: boolean
+  idempotencyKey?: boolean
   tableNumber?: boolean
   primaryWaiterId?: boolean
   status?: boolean
@@ -1009,6 +1055,7 @@ export type OrderSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
 export type OrderSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   orderNumber?: boolean
+  idempotencyKey?: boolean
   tableNumber?: boolean
   primaryWaiterId?: boolean
   status?: boolean
@@ -1023,6 +1070,7 @@ export type OrderSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
 export type OrderSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   orderNumber?: boolean
+  idempotencyKey?: boolean
   tableNumber?: boolean
   primaryWaiterId?: boolean
   status?: boolean
@@ -1037,6 +1085,7 @@ export type OrderSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
 export type OrderSelectScalar = {
   id?: boolean
   orderNumber?: boolean
+  idempotencyKey?: boolean
   tableNumber?: boolean
   primaryWaiterId?: boolean
   status?: boolean
@@ -1047,7 +1096,7 @@ export type OrderSelectScalar = {
   updatedAt?: boolean
 }
 
-export type OrderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "orderNumber" | "tableNumber" | "primaryWaiterId" | "status" | "placedAt" | "servedAt" | "archivedAt" | "alertAcknowledgedAt" | "updatedAt", ExtArgs["result"]["order"]>
+export type OrderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "orderNumber" | "idempotencyKey" | "tableNumber" | "primaryWaiterId" | "status" | "placedAt" | "servedAt" | "archivedAt" | "alertAcknowledgedAt" | "updatedAt", ExtArgs["result"]["order"]>
 export type OrderInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   primaryWaiter?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   collaborators?: boolean | Prisma.Order$collaboratorsArgs<ExtArgs>
@@ -1073,6 +1122,7 @@ export type $OrderPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     orderNumber: string
+    idempotencyKey: string | null
     tableNumber: number
     primaryWaiterId: string
     status: $Enums.OrderStatus
@@ -1510,6 +1560,7 @@ export interface Prisma__OrderClient<T, Null = never, ExtArgs extends runtime.Ty
 export interface OrderFieldRefs {
   readonly id: Prisma.FieldRef<"Order", 'String'>
   readonly orderNumber: Prisma.FieldRef<"Order", 'String'>
+  readonly idempotencyKey: Prisma.FieldRef<"Order", 'String'>
   readonly tableNumber: Prisma.FieldRef<"Order", 'Int'>
   readonly primaryWaiterId: Prisma.FieldRef<"Order", 'String'>
   readonly status: Prisma.FieldRef<"Order", 'OrderStatus'>

@@ -31,15 +31,6 @@ export function AddLineDialog({
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!open) {
-      setSearch("");
-      setSelectedItem(null);
-      setQuantity(1);
-      setError(null);
-    }
-  }, [open]);
-
-  useEffect(() => {
     if (!open) return;
     function handleKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();

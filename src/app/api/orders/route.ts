@@ -3,18 +3,35 @@ import { requireStaffApiAuth } from "@/lib/orders/api-auth";
 import { createOrderSchema } from "@/lib/orders/schemas";
 import {
   listOrders,
+  listArchivedOrders,
+  listJoinableOrders,
   createOrder,
   OrderServiceError,
 } from "@/lib/orders/service";
 
-export async function GET() {
+export async function GET(request: Request) {
   const auth = await requireStaffApiAuth();
   if (!auth.ok) return auth.response;
 
+  const { searchParams } = new URL(request.url);
+  const scope = searchParams.get("scope");
+
   try {
+    if (scope === "archived") {
+      const orders = await listArchivedOrders(auth.user.role);
+      return NextResponse.json({ orders });
+    }
+    if (scope === "joinable") {
+      const orders = await listJoinableOrders(auth.user.id, auth.user.role);
+      return NextResponse.json({ orders });
+    }
+
     const orders = await listOrders(auth.user.id, auth.user.role);
     return NextResponse.json({ orders });
   } catch (err) {
+    if (err instanceof OrderServiceError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
     console.error("[GET /api/orders]", err);
     return NextResponse.json(
       { error: "Failed to load orders." },
@@ -34,17 +51,34 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
 
-  const parsed = createOrderSchema.safeParse(body);
+  const headerKey = request.headers.get("idempotency-key")?.trim();
+  const payloadWithKey =
+    body && typeof body === "object" && !Array.isArray(body)
+      ? {
+          ...(body as Record<string, unknown>),
+          ...(headerKey && !("idempotencyKey" in body)
+            ? { idempotencyKey: headerKey }
+            : {}),
+        }
+      : body;
+
+  const parsed = createOrderSchema.safeParse(payloadWithKey);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Validation failed.", fieldErrors: parsed.error.flatten().fieldErrors },
+      {
+        error: "Validation failed.",
+        fieldErrors: parsed.error.flatten().fieldErrors,
+      },
       { status: 422 }
     );
   }
 
   try {
-    const order = await createOrder(parsed.data, auth.user.id);
-    return NextResponse.json({ order }, { status: 201 });
+    const result = await createOrder(parsed.data, auth.user.id);
+    return NextResponse.json(
+      { order: result.order, idempotentReplay: result.idempotentReplay },
+      { status: result.idempotentReplay ? 200 : 201 }
+    );
   } catch (err) {
     if (err instanceof OrderServiceError) {
       return NextResponse.json({ error: err.message }, { status: err.status });

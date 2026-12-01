@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  CheckCircle2,
   Minus,
   Plus,
   Search,
@@ -34,16 +35,23 @@ export function CreateOrderForm({ orderableItems }: CreateOrderFormProps) {
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [globalError, setGlobalError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const submittingRef = useRef(false);
+  const idempotencyKeyRef = useRef<string | null>(null);
 
   const filteredItems = orderableItems.filter((item) =>
     item.name.toLowerCase().includes(search.toLowerCase())
   );
 
-  const lineItemIds = new Set(lines.map((l) => l.menuItemId));
+  const lineItemIds = useMemo(
+    () => new Set(lines.map((l) => l.menuItemId)),
+    [lines]
+  );
 
   const addItem = useCallback(
     (item: MenuItemDto) => {
       if (lineItemIds.has(item.id)) return;
+      idempotencyKeyRef.current = null;
       setLines((prev) => [
         ...prev,
         {
@@ -63,11 +71,13 @@ export function CreateOrderForm({ orderableItems }: CreateOrderFormProps) {
   );
 
   const removeItem = useCallback((menuItemId: string) => {
+    idempotencyKeyRef.current = null;
     setLines((prev) => prev.filter((l) => l.menuItemId !== menuItemId));
   }, []);
 
   const updateQuantity = useCallback(
     (menuItemId: string, delta: number) => {
+      idempotencyKeyRef.current = null;
       setLines((prev) =>
         prev
           .map((l) => {
@@ -84,6 +94,7 @@ export function CreateOrderForm({ orderableItems }: CreateOrderFormProps) {
     (menuItemId: string, value: string) => {
       const num = parseInt(value, 10);
       if (!isNaN(num) && num >= 1) {
+        idempotencyKeyRef.current = null;
         setLines((prev) =>
           prev.map((l) =>
             l.menuItemId !== menuItemId ? l : { ...l, quantity: num }
@@ -101,7 +112,10 @@ export function CreateOrderForm({ orderableItems }: CreateOrderFormProps) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submittingRef.current) return;
+
     setGlobalError(null);
+    setSuccessMessage(null);
     setErrors({});
 
     const tableNum = parseInt(tableNumber, 10);
@@ -117,17 +131,29 @@ export function CreateOrderForm({ orderableItems }: CreateOrderFormProps) {
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
+
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+    }
+    const idempotencyKey = idempotencyKeyRef.current;
+
+    let succeeded = false;
     try {
       const res = await fetch("/api/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": idempotencyKey,
+        },
         body: JSON.stringify({
           tableNumber: tableNum,
           lines: lines.map((l) => ({
             menuItemId: l.menuItemId,
             quantity: l.quantity,
           })),
+          idempotencyKey,
         }),
       });
 
@@ -149,13 +175,20 @@ export function CreateOrderForm({ orderableItems }: CreateOrderFormProps) {
       }
 
       if ("order" in data) {
-        router.push("/orders");
+        succeeded = true;
+        setSuccessMessage(
+          `Order ${data.order.orderNumber} placed successfully! Redirecting...`
+        );
+        router.push(`/orders/${data.order.id}`);
         router.refresh();
       }
     } catch {
       setGlobalError("Network error. Please try again.");
     } finally {
-      setSubmitting(false);
+      if (!succeeded) {
+        submittingRef.current = false;
+        setSubmitting(false);
+      }
     }
   }
 
@@ -182,10 +215,22 @@ export function CreateOrderForm({ orderableItems }: CreateOrderFormProps) {
         </div>
       </section>
 
-      {/* Global error */}
+      {/* Global error / success */}
       {globalError && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+        >
           {globalError}
+        </div>
+      )}
+      {successMessage && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800 dark:border-green-900/60 dark:bg-green-950/40 dark:text-green-300"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{successMessage}</span>
         </div>
       )}
 
@@ -207,6 +252,7 @@ export function CreateOrderForm({ orderableItems }: CreateOrderFormProps) {
               max={999}
               value={tableNumber}
               onChange={(e) => {
+                idempotencyKeyRef.current = null;
                 setTableNumber(e.target.value);
                 setErrors((prev) => {
                   const next = { ...prev };
@@ -385,10 +431,10 @@ export function CreateOrderForm({ orderableItems }: CreateOrderFormProps) {
               </div>
               <button
                 type="submit"
-                disabled={submitting || lines.length === 0}
+                disabled={submitting || lines.length === 0 || Boolean(successMessage)}
                 className="w-full rounded-lg bg-amber-600 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-amber-700 focus:ring-2 focus:ring-amber-600/30 focus:outline-none disabled:opacity-60"
               >
-                {submitting ? "Placing Order…" : "Place Order"}
+                {submitting ? "Placing Order..." : "Place Order"}
               </button>
             </div>
           </section>

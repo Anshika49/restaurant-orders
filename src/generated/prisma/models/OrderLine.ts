@@ -717,10 +717,6 @@ export type OrderLineUncheckedUpdateManyWithoutOrderNestedInput = {
   deleteMany?: Prisma.OrderLineScalarWhereInput | Prisma.OrderLineScalarWhereInput[]
 }
 
-export type NullableStringFieldUpdateOperationsInput = {
-  set?: string | null
-}
-
 export type EnumOrderLineStatusFieldUpdateOperationsInput = {
   set?: $Enums.OrderLineStatus
 }
