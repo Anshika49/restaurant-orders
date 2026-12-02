@@ -1,22 +1,27 @@
 import { Suspense } from "react";
 import { Role } from "@/generated/prisma/enums";
 import { requireAuthenticatedUser } from "@/lib/auth/server";
+import { getTodayIstDateString } from "@/lib/csv";
 import {
   listOrders,
   listArchivedOrders,
   listJoinableOrders,
+  listOrderWaiters,
 } from "@/lib/orders/service";
 import { OrdersList } from "@/components/orders/orders-list";
 
 async function OrdersContent() {
   const user = await requireAuthenticatedUser();
   const isManager = user.role === Role.MANAGER;
+  const defaultDailyDate = getTodayIstDateString();
 
-  const [orders, archivedOrders, joinableOrders] = await Promise.all([
-    listOrders(user.id, user.role),
-    isManager ? listArchivedOrders(user.role) : Promise.resolve([]),
-    !isManager ? listJoinableOrders(user.id, user.role) : Promise.resolve([]),
-  ]);
+  const [orders, archivedOrders, joinableOrders, waiterOptions] =
+    await Promise.all([
+      listOrders(user.id, user.role),
+      isManager ? listArchivedOrders(user.role) : Promise.resolve([]),
+      !isManager ? listJoinableOrders(user.id, user.role) : Promise.resolve([]),
+      listOrderWaiters(user.id, user.role),
+    ]);
 
   return (
     <OrdersList
@@ -24,6 +29,8 @@ async function OrdersContent() {
       initialOrders={orders}
       initialArchivedOrders={archivedOrders}
       initialJoinableOrders={joinableOrders}
+      waiterOptions={waiterOptions}
+      defaultDailyDate={defaultDailyDate}
     />
   );
 }

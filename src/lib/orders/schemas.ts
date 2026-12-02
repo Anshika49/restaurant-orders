@@ -80,3 +80,55 @@ export const updateOrderStatusSchema = z.object({
   ]),
   reason: z.string().trim().max(500).optional(),
 });
+
+const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+export const orderFilterSchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  tableNumber: z.coerce
+    .number({ error: "Table number must be a number." })
+    .int("Table number must be a whole number.")
+    .min(1, "Table number must be between 1 and 999.")
+    .max(999, "Table number must be between 1 and 999.")
+    .optional(),
+  status: z
+    .enum([
+      OrderStatus.PLACED,
+      OrderStatus.ACCEPTED,
+      OrderStatus.PREPARING,
+      OrderStatus.READY,
+      OrderStatus.SERVED,
+      OrderStatus.CANCELLED,
+    ])
+    .optional(),
+  primaryWaiterId: z.string().uuid("Invalid waiter ID.").optional(),
+  dateFrom: z
+    .string()
+    .regex(isoDatePattern, "Start date must be YYYY-MM-DD.")
+    .optional(),
+  dateTo: z
+    .string()
+    .regex(isoDatePattern, "End date must be YYYY-MM-DD.")
+    .optional(),
+});
+
+export const bulkOrderStatusSchema = z.object({
+  orderIds: z
+    .array(z.string().uuid("Invalid order ID."))
+    .min(1, "Select at least one order.")
+    .max(100, "Cannot process more than 100 orders at once."),
+  status: z.enum([
+    OrderStatus.ACCEPTED,
+    OrderStatus.PREPARING,
+    OrderStatus.READY,
+    OrderStatus.SERVED,
+    OrderStatus.CANCELLED,
+  ]),
+  reason: z.string().trim().max(500).optional(),
+});
+
+export const dailyExportQuerySchema = z.object({
+  date: z
+    .string()
+    .regex(isoDatePattern, "Export date must be YYYY-MM-DD."),
+});

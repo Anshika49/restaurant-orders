@@ -14,6 +14,12 @@ import {
 } from "@/generated/prisma/enums";
 import { getPrisma } from "@/lib/prisma";
 import {
+  buildCsv,
+  formatIstTimestampForCsv,
+  formatPaiseForCsv,
+  istDateRangeToUtc,
+} from "@/lib/csv";
+import {
   calculateOrderTotal,
   canTransitionOrderStatus,
   canUserAccessOrder,
@@ -76,11 +82,40 @@ export interface OrderSummaryDto {
   status: OrderStatus;
   primaryWaiterId: string;
   primaryWaiterName: string;
+  collaboratorNames: string[];
   placedAt: string;
   archivedAt: string | null;
   updatedAt: string;
   lineCount: number;
   totalPaise: number;
+}
+
+export interface OrderFilters {
+  search?: string;
+  tableNumber?: number;
+  status?: OrderStatus;
+  primaryWaiterId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export interface WaiterOptionDto {
+  id: string;
+  name: string;
+}
+
+export interface BulkOrderResultItem {
+  orderId: string;
+  orderNumber: string | null;
+  tableNumber: number | null;
+  status: "updated" | "rejected";
+  message: string;
+}
+
+export interface BulkOrderStatusResult {
+  updatedCount: number;
+  rejectedCount: number;
+  results: BulkOrderResultItem[];
 }
 
 export interface JoinableOrderSummaryDto {
@@ -235,31 +270,92 @@ export function generateOrderNumber(): string {
 
 // ─── Service Functions ─────────────────────────────────────────────────────────
 
+function buildOrderVisibilityWhere(
+  userId: string,
+  role: Role
+): Prisma.OrderWhereInput {
+  if (role === Role.MANAGER) {
+    return {};
+  }
+  return {
+    OR: [{ primaryWaiterId: userId }, { collaborators: { some: { userId } } }],
+  };
+}
+
+function buildOrderFiltersWhere(
+  filters?: OrderFilters
+): Prisma.OrderWhereInput {
+  if (!filters) return {};
+
+  const conditions: Prisma.OrderWhereInput[] = [];
+
+  if (filters.search?.trim()) {
+    conditions.push({
+      orderNumber: { contains: filters.search.trim(), mode: "insensitive" },
+    });
+  }
+
+  if (filters.tableNumber !== undefined) {
+    conditions.push({ tableNumber: filters.tableNumber });
+  }
+
+  if (filters.status) {
+    conditions.push({ status: filters.status });
+  }
+
+  if (filters.primaryWaiterId) {
+    conditions.push({ primaryWaiterId: filters.primaryWaiterId });
+  }
+
+  if (filters.dateFrom || filters.dateTo) {
+    const from = filters.dateFrom ?? filters.dateTo!;
+    const to = filters.dateTo ?? filters.dateFrom!;
+    if (from > to) {
+      throw new OrderServiceError(
+        "BAD_REQUEST",
+        "Start date cannot be after end date.",
+        400
+      );
+    }
+    const range = istDateRangeToUtc(from, to);
+    if (!range) {
+      throw new OrderServiceError(
+        "BAD_REQUEST",
+        "Invalid date range.",
+        400
+      );
+    }
+    conditions.push({
+      placedAt: { gte: range.startUtc, lte: range.endUtc },
+    });
+  }
+
+  return conditions.length > 0 ? { AND: conditions } : {};
+}
+
 /**
- * Lists active (non-archived) orders visible to the authenticated user.
- * - MANAGER: all non-archived orders.
- * - WAITER: non-archived orders where they are the primary waiter or a collaborator.
+ * Lists active (non-archived) orders visible to the authenticated user,
+ * optionally filtered by order number, table, status, primary waiter, and IST date range.
  */
 export async function listOrders(
   userId: string,
-  role: Role
+  role: Role,
+  filters?: OrderFilters
 ): Promise<OrderSummaryDto[]> {
   const prisma = getPrisma();
 
-  const isManager = role === Role.MANAGER;
-
   const orders = await prisma.order.findMany({
-    where: isManager
-      ? { archivedAt: null }
-      : {
-          archivedAt: null,
-          OR: [
-            { primaryWaiterId: userId },
-            { collaborators: { some: { userId } } },
-          ],
-        },
+    where: {
+      archivedAt: null,
+      ...buildOrderVisibilityWhere(userId, role),
+      ...buildOrderFiltersWhere(filters),
+    },
     include: {
       primaryWaiter: { select: { id: true, name: true } },
+      collaborators: {
+        include: { user: { select: { name: true } } },
+        orderBy: { addedAt: "asc" },
+      },
       lines: { select: { status: true, unitPricePaise: true, quantity: true } },
       _count: { select: { lines: true } },
     },
@@ -278,6 +374,7 @@ export async function listOrders(
       status: order.status,
       primaryWaiterId: order.primaryWaiterId,
       primaryWaiterName: order.primaryWaiter.name,
+      collaboratorNames: order.collaborators.map((c) => c.user.name),
       placedAt: order.placedAt.toISOString(),
       archivedAt: order.archivedAt ? order.archivedAt.toISOString() : null,
       updatedAt: order.updatedAt.toISOString(),
@@ -285,6 +382,38 @@ export async function listOrders(
       totalPaise: activeLinesTotal,
     };
   });
+}
+
+/**
+ * Lists distinct primary waiters for orders visible to the authenticated user.
+ */
+export async function listOrderWaiters(
+  userId: string,
+  role: Role
+): Promise<WaiterOptionDto[]> {
+  const prisma = getPrisma();
+
+  if (role === Role.MANAGER) {
+    return prisma.user.findMany({
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    });
+  }
+
+  const orders = await prisma.order.findMany({
+    where: {
+      archivedAt: null,
+      ...buildOrderVisibilityWhere(userId, role),
+    },
+    select: {
+      primaryWaiter: { select: { id: true, name: true } },
+    },
+    distinct: ["primaryWaiterId"],
+  });
+
+  return orders
+    .map((o) => o.primaryWaiter)
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /**
@@ -306,6 +435,10 @@ export async function listArchivedOrders(
     where: { archivedAt: { not: null } },
     include: {
       primaryWaiter: { select: { id: true, name: true } },
+      collaborators: {
+        include: { user: { select: { name: true } } },
+        orderBy: { addedAt: "asc" },
+      },
       lines: { select: { status: true, unitPricePaise: true, quantity: true } },
       _count: { select: { lines: true } },
     },
@@ -324,6 +457,7 @@ export async function listArchivedOrders(
       status: order.status,
       primaryWaiterId: order.primaryWaiterId,
       primaryWaiterName: order.primaryWaiter.name,
+      collaboratorNames: order.collaborators.map((c) => c.user.name),
       placedAt: order.placedAt.toISOString(),
       archivedAt: order.archivedAt ? order.archivedAt.toISOString() : null,
       updatedAt: order.updatedAt.toISOString(),
@@ -1185,4 +1319,204 @@ export async function restoreOrder(
 
     return toOrderDto(updated);
   });
+}
+
+// ─── Phase 7: Bulk Status & CSV Exports ───────────────────────────────────────
+
+/**
+ * Processes bulk status transitions per-order using updateOrderStatus so each
+ * order enforces its own authorization, lifecycle, and atomic event logging.
+ */
+export async function bulkUpdateOrderStatus(
+  orderIds: string[],
+  nextStatus: OrderStatus,
+  reason: string | undefined,
+  actorId: string,
+  role: Role
+): Promise<BulkOrderStatusResult> {
+  const uniqueIds = Array.from(new Set(orderIds));
+  const prisma = getPrisma();
+  const results: BulkOrderResultItem[] = [];
+  let updatedCount = 0;
+  let rejectedCount = 0;
+
+  for (const orderId of uniqueIds) {
+    try {
+      const updated = await updateOrderStatus(
+        orderId,
+        nextStatus,
+        reason,
+        actorId,
+        role
+      );
+      updatedCount += 1;
+      results.push({
+        orderId,
+        orderNumber: updated.orderNumber,
+        tableNumber: updated.tableNumber,
+        status: "updated",
+        message: `Updated to ${updated.status}`,
+      });
+    } catch (err) {
+      rejectedCount += 1;
+      const message =
+        err instanceof OrderServiceError
+          ? err.message
+          : "Failed to update order status.";
+
+      // Only reveal orderNumber/tableNumber if the user is authorized to access it
+      let orderNumber: string | null = null;
+      let tableNumber: number | null = null;
+      const visible = await prisma.order.findFirst({
+        where: {
+          id: orderId,
+          ...buildOrderVisibilityWhere(actorId, role),
+        },
+        select: { orderNumber: true, tableNumber: true },
+      });
+      if (visible) {
+        orderNumber = visible.orderNumber;
+        tableNumber = visible.tableNumber;
+      }
+
+      results.push({
+        orderId,
+        orderNumber,
+        tableNumber,
+        status: "rejected",
+        message,
+      });
+    }
+  }
+
+  return { updatedCount, rejectedCount, results };
+}
+
+/**
+ * Generates the Daily Orders CSV for a specific Asia/Kolkata calendar date.
+ * Outputs one row per order line with repeated order-level columns, excluding
+ * voided lines from financial totals while retaining line history.
+ */
+export async function exportDailyOrdersCsv(
+  dateStr: string,
+  userId: string,
+  role: Role
+): Promise<string> {
+  const range = istDateRangeToUtc(dateStr, dateStr);
+  if (!range) {
+    throw new OrderServiceError("BAD_REQUEST", "Invalid export date.", 400);
+  }
+
+  const prisma = getPrisma();
+  const orders = await prisma.order.findMany({
+    where: {
+      placedAt: { gte: range.startUtc, lte: range.endUtc },
+      ...buildOrderVisibilityWhere(userId, role),
+    },
+    include: {
+      primaryWaiter: { select: { name: true } },
+      lines: { orderBy: { createdAt: "asc" } },
+    },
+    orderBy: [{ placedAt: "asc" }],
+  });
+
+  const headers = [
+    "Order Number",
+    "Table Number",
+    "Order Status",
+    "Primary Waiter",
+    "Placed At (IST)",
+    "Item Name",
+    "Line Status",
+    "Quantity",
+    "Unit Price (INR)",
+    "Line Total (INR)",
+    "Order Total (INR)",
+  ] as const;
+
+  const rows: (string | number)[][] = [];
+
+  for (const order of orders) {
+    const orderTotalPaise = order.lines
+      .filter((l) => l.status === OrderLineStatus.ACTIVE)
+      .reduce((sum, l) => sum + l.unitPricePaise * l.quantity, 0);
+
+    const orderBase = [
+      order.orderNumber,
+      order.tableNumber,
+      order.status,
+      order.primaryWaiter.name,
+      formatIstTimestampForCsv(order.placedAt),
+    ];
+
+    if (order.lines.length === 0) {
+      rows.push([
+        ...orderBase,
+        "",
+        "",
+        0,
+        "0.00",
+        "0.00",
+        formatPaiseForCsv(orderTotalPaise),
+      ]);
+      continue;
+    }
+
+    for (const line of order.lines) {
+      const lineTotalPaise =
+        line.status === OrderLineStatus.ACTIVE
+          ? line.unitPricePaise * line.quantity
+          : 0;
+
+      rows.push([
+        ...orderBase,
+        line.itemName,
+        line.status,
+        line.quantity,
+        formatPaiseForCsv(line.unitPricePaise),
+        formatPaiseForCsv(lineTotalPaise),
+        formatPaiseForCsv(orderTotalPaise),
+      ]);
+    }
+  }
+
+  return buildCsv(headers, rows);
+}
+
+/**
+ * Generates the general Filtered Active Orders CSV using the same filters,
+ * role-based visibility, and total calculation rules as listOrders.
+ */
+export async function exportFilteredOrdersCsv(
+  userId: string,
+  role: Role,
+  filters?: OrderFilters
+): Promise<string> {
+  const orders = await listOrders(userId, role, filters);
+
+  const headers = [
+    "Order Number",
+    "Table Number",
+    "Status",
+    "Primary Waiter",
+    "Collaborators",
+    "Item Count",
+    "Total (INR)",
+    "Placed At (IST)",
+    "Last Updated (IST)",
+  ] as const;
+
+  const rows = orders.map((order) => [
+    order.orderNumber,
+    order.tableNumber,
+    order.status,
+    order.primaryWaiterName,
+    order.collaboratorNames.join(", "),
+    order.lineCount,
+    formatPaiseForCsv(order.totalPaise),
+    formatIstTimestampForCsv(order.placedAt),
+    formatIstTimestampForCsv(order.updatedAt),
+  ]);
+
+  return buildCsv(headers, rows);
 }

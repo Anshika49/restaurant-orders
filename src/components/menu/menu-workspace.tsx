@@ -12,12 +12,13 @@ import {
   RefreshCw,
   RotateCcw,
   Slash,
+  X,
 } from "lucide-react";
 import { ArchiveConfirmDialog } from "@/components/menu/archive-confirm-dialog";
 import { MenuFormDialog } from "@/components/menu/menu-form-dialog";
 import type { Role } from "@/generated/prisma/enums";
 import { formatPaiseToInr } from "@/lib/currency";
-import type { MenuItemDto } from "@/lib/menu/service";
+import type { BulkMenuResult, MenuItemDto } from "@/lib/menu/service";
 
 interface MenuWorkspaceProps {
   role: Role;
@@ -82,6 +83,124 @@ export function MenuWorkspace({
     { mode: "create" } | { mode: "edit"; item: MenuItemDto } | null
   >(null);
   const [archiveTarget, setArchiveTarget] = useState<MenuItemDto | null>(null);
+
+  // Bulk menu selection & actions (Manager only)
+  const [selectedMenuIds, setSelectedMenuIds] = useState<Set<string>>(
+    new Set()
+  );
+  const [bulkPriceInr, setBulkPriceInr] = useState("");
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkResult, setBulkResult] = useState<BulkMenuResult | null>(null);
+
+  function toggleMenuSelectAll() {
+    if (activeItems.length === 0) return;
+    const allSelected = activeItems.every((i) => selectedMenuIds.has(i.id));
+    if (allSelected) {
+      setSelectedMenuIds(new Set());
+    } else {
+      setSelectedMenuIds(new Set(activeItems.map((i) => i.id)));
+    }
+  }
+
+  function toggleMenuSelectOne(id: string) {
+    setSelectedMenuIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  function applyBulkUpdatedItems(result: BulkMenuResult) {
+    const updatedMap = new Map<string, MenuItemDto>();
+    for (const r of result.results) {
+      if (r.status === "updated" && r.item) {
+        updatedMap.set(r.item.id, r.item);
+      }
+    }
+    if (updatedMap.size > 0) {
+      setActiveItems((prev) =>
+        sortActiveMenuItems(prev.map((item) => updatedMap.get(item.id) ?? item))
+      );
+    }
+  }
+
+  async function handleBulkSetPrice(e: React.FormEvent) {
+    e.preventDefault();
+    if (selectedMenuIds.size === 0) return;
+    setBulkBusy(true);
+    setError(null);
+    setBulkResult(null);
+    try {
+      const res = await fetch("/api/menu/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "set_price",
+          itemIds: Array.from(selectedMenuIds),
+          priceInr: bulkPriceInr,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as
+        | (BulkMenuResult & { error?: string })
+        | { error?: string };
+
+      if (!res.ok || !("results" in data)) {
+        setError(data.error ?? "Unable to apply bulk price update.");
+        return;
+      }
+
+      setBulkResult(data);
+      applyBulkUpdatedItems(data);
+      if (data.rejectedCount === 0) {
+        setSelectedMenuIds(new Set());
+        setBulkPriceInr("");
+      }
+    } catch {
+      setError("Network error while applying bulk price update.");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function handleBulkSetAvailability(isAvailable: boolean) {
+    if (selectedMenuIds.size === 0) return;
+    setBulkBusy(true);
+    setError(null);
+    setBulkResult(null);
+    try {
+      const res = await fetch("/api/menu/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "set_availability",
+          itemIds: Array.from(selectedMenuIds),
+          isAvailable,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as
+        | (BulkMenuResult & { error?: string })
+        | { error?: string };
+
+      if (!res.ok || !("results" in data)) {
+        setError(data.error ?? "Unable to update availability in bulk.");
+        return;
+      }
+
+      setBulkResult(data);
+      applyBulkUpdatedItems(data);
+      if (data.rejectedCount === 0) {
+        setSelectedMenuIds(new Set());
+      }
+    } catch {
+      setError("Network error while updating bulk availability.");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
 
   const availableCount = activeItems.filter((item) => item.isAvailable).length;
   const unavailableCount = activeItems.length - availableCount;
@@ -364,19 +483,155 @@ export function MenuWorkspace({
         </div>
       )}
 
+      {/* Bulk Menu Results */}
+      {isManager && bulkResult && (
+        <section
+          aria-label="Bulk menu update results"
+          className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs dark:border-stone-800 dark:bg-stone-900"
+        >
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-50">
+              Bulk Update Results: {bulkResult.updatedCount} succeeded,{" "}
+              {bulkResult.rejectedCount} rejected
+            </h2>
+            <button
+              type="button"
+              onClick={() => setBulkResult(null)}
+              aria-label="Dismiss bulk menu results"
+              className="rounded-lg p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-stone-200 dark:border-stone-800">
+                  <th className="py-2 pr-4 text-left font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                    Menu item
+                  </th>
+                  <th className="py-2 text-left font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                    Result
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+                {bulkResult.results.map((r) => (
+                  <tr key={r.itemId}>
+                    <td className="py-2 pr-4 font-medium text-stone-800 dark:text-stone-200">
+                      {r.itemName}
+                    </td>
+                    <td
+                      className={`py-2 font-medium ${
+                        r.status === "updated"
+                          ? "text-emerald-700 dark:text-emerald-400"
+                          : "text-red-700 dark:text-red-400"
+                      }`}
+                    >
+                      {r.status === "updated"
+                        ? r.message
+                        : `Rejected: ${r.message}`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* Bulk Menu Action Bar (Manager only, Active tab) */}
+      {isManager && view === "active" && selectedMenuIds.size > 0 && (
+        <section className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/30">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-center gap-3">
+              <span className="text-sm font-semibold text-amber-950 dark:text-amber-100">
+                {selectedMenuIds.size}{" "}
+                {selectedMenuIds.size === 1 ? "item" : "items"} selected
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedMenuIds(new Set())}
+                className="text-xs font-medium text-amber-800 underline hover:text-amber-950 dark:text-amber-300"
+              >
+                Clear selection
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <form
+                onSubmit={handleBulkSetPrice}
+                className="flex items-center gap-1.5"
+              >
+                <label htmlFor="bulk-menu-price" className="sr-only">
+                  New price in INR
+                </label>
+                <input
+                  id="bulk-menu-price"
+                  type="text"
+                  inputMode="decimal"
+                  value={bulkPriceInr}
+                  onChange={(e) => setBulkPriceInr(e.target.value)}
+                  placeholder="New price (INR)"
+                  className="w-36 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-900 placeholder-stone-400 focus:ring-2 focus:ring-amber-600/30 focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-50"
+                />
+                <button
+                  type="submit"
+                  disabled={bulkBusy}
+                  className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+                >
+                  {bulkBusy ? "Applying..." : "Apply Price"}
+                </button>
+              </form>
+
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => void handleBulkSetAvailability(true)}
+                className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-60 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-200 dark:hover:bg-stone-800"
+              >
+                Mark Available
+              </button>
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => void handleBulkSetAvailability(false)}
+                className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-60 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-200 dark:hover:bg-stone-800"
+              >
+                Mark Unavailable
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Active Menu Listing */}
       {(!isManager || view === "active") && (
         <section
           aria-labelledby="active-menu-heading"
           className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs dark:border-stone-800 dark:bg-stone-900"
         >
-          <div className="border-b border-stone-200 px-6 py-4 dark:border-stone-800">
-            <h2
-              id="active-menu-heading"
-              className="text-base font-semibold text-stone-900 dark:text-stone-50"
-            >
-              Active Menu Items
-            </h2>
+          <div className="flex items-center justify-between border-b border-stone-200 px-6 py-4 dark:border-stone-800">
+            <div className="flex items-center gap-3">
+              {isManager && activeItems.length > 0 && (
+                <input
+                  type="checkbox"
+                  checked={
+                    activeItems.length > 0 &&
+                    activeItems.every((i) => selectedMenuIds.has(i.id))
+                  }
+                  onChange={toggleMenuSelectAll}
+                  aria-label="Select all active menu items"
+                  className="h-4 w-4 rounded border-stone-300 text-amber-600 focus:ring-amber-600"
+                />
+              )}
+              <h2
+                id="active-menu-heading"
+                className="text-base font-semibold text-stone-900 dark:text-stone-50"
+              >
+                Active Menu Items
+              </h2>
+            </div>
           </div>
 
           {activeItems.length === 0 ? (
@@ -420,6 +675,15 @@ export function MenuWorkspace({
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2.5">
+                        {isManager && (
+                          <input
+                            type="checkbox"
+                            checked={selectedMenuIds.has(item.id)}
+                            onChange={() => toggleMenuSelectOne(item.id)}
+                            aria-label={`Select ${item.name}`}
+                            className="h-4 w-4 rounded border-stone-300 text-amber-600 focus:ring-amber-600"
+                          />
+                        )}
                         <span
                           className={`truncate text-base font-medium ${
                             unavailable

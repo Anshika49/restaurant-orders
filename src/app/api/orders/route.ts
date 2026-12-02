@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireStaffApiAuth } from "@/lib/orders/api-auth";
-import { createOrderSchema } from "@/lib/orders/schemas";
+import { createOrderSchema, orderFilterSchema } from "@/lib/orders/schemas";
 import {
   listOrders,
   listArchivedOrders,
@@ -26,7 +26,31 @@ export async function GET(request: Request) {
       return NextResponse.json({ orders });
     }
 
-    const orders = await listOrders(auth.user.id, auth.user.role);
+    const rawFilters = {
+      search: searchParams.get("search") || undefined,
+      tableNumber: searchParams.get("tableNumber") || undefined,
+      status: searchParams.get("status") || undefined,
+      primaryWaiterId: searchParams.get("primaryWaiterId") || undefined,
+      dateFrom: searchParams.get("dateFrom") || undefined,
+      dateTo: searchParams.get("dateTo") || undefined,
+    };
+
+    const parsedFilters = orderFilterSchema.safeParse(rawFilters);
+    if (!parsedFilters.success) {
+      return NextResponse.json(
+        {
+          error:
+            parsedFilters.error.issues[0]?.message ?? "Invalid order filters.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const orders = await listOrders(
+      auth.user.id,
+      auth.user.role,
+      parsedFilters.data
+    );
     return NextResponse.json({ orders });
   } catch (err) {
     if (err instanceof OrderServiceError) {

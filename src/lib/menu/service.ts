@@ -1,4 +1,5 @@
 import type { MenuItem } from "@/generated/prisma/client";
+import { parseInrToPaise } from "@/lib/currency";
 import { getPrisma } from "@/lib/prisma";
 
 export interface MenuItemDto {
@@ -243,4 +244,213 @@ export async function restoreMenuItem(id: string): Promise<MenuItemDto> {
   });
 
   return toMenuItemDto(updated);
+}
+
+// ─── Phase 7: Bulk Menu Operations ────────────────────────────────────────────
+
+export interface BulkMenuResultItem {
+  itemId: string;
+  itemName: string;
+  status: "updated" | "rejected";
+  message: string;
+  item?: MenuItemDto;
+}
+
+export interface BulkMenuResult {
+  updatedCount: number;
+  rejectedCount: number;
+  results: BulkMenuResultItem[];
+}
+
+/**
+ * Bulk updates menu item prices with per-item validation and partial success.
+ * Archived or missing items, or items with invalid/negative prices, are rejected
+ * individually without blocking valid items.
+ */
+export async function bulkSetMenuPrices(
+  entries: { id: string; priceInr: string | number | undefined }[]
+): Promise<BulkMenuResult> {
+  const prisma = getPrisma();
+  const seen = new Set<string>();
+  const uniqueEntries = entries.filter((e) => {
+    if (seen.has(e.id)) return false;
+    seen.add(e.id);
+    return true;
+  });
+
+  const existingItems = await prisma.menuItem.findMany({
+    where: { id: { in: uniqueEntries.map((e) => e.id) } },
+  });
+  const itemMap = new Map(existingItems.map((item) => [item.id, item]));
+
+  const results: BulkMenuResultItem[] = [];
+  let updatedCount = 0;
+  let rejectedCount = 0;
+
+  for (const entry of uniqueEntries) {
+    const existing = itemMap.get(entry.id);
+    if (!existing) {
+      rejectedCount += 1;
+      results.push({
+        itemId: entry.id,
+        itemName: "Unknown item",
+        status: "rejected",
+        message: "Menu item not found.",
+      });
+      continue;
+    }
+
+    if (existing.archivedAt !== null) {
+      rejectedCount += 1;
+      results.push({
+        itemId: existing.id,
+        itemName: existing.name,
+        status: "rejected",
+        message: "Archived menu items cannot be modified.",
+      });
+      continue;
+    }
+
+    const parsedPrice =
+      entry.priceInr === undefined
+        ? ({ ok: false, error: "Price in INR is required." } as const)
+        : parseInrToPaise(entry.priceInr);
+
+    if (!parsedPrice.ok) {
+      rejectedCount += 1;
+      results.push({
+        itemId: existing.id,
+        itemName: existing.name,
+        status: "rejected",
+        message: parsedPrice.error,
+      });
+      continue;
+    }
+
+    try {
+      const updated = await prisma.$transaction(async (tx) => {
+        const result = await tx.menuItem.updateMany({
+          where: { id: existing.id, archivedAt: null },
+          data: { pricePaise: parsedPrice.pricePaise },
+        });
+        if (result.count === 0) {
+          throw new MenuServiceError(
+            "CONFLICT",
+            "Archived menu items cannot be modified.",
+            409
+          );
+        }
+        return tx.menuItem.findUniqueOrThrow({ where: { id: existing.id } });
+      });
+
+      updatedCount += 1;
+      results.push({
+        itemId: updated.id,
+        itemName: updated.name,
+        status: "updated",
+        message: "Updated successfully",
+        item: toMenuItemDto(updated),
+      });
+    } catch (err) {
+      rejectedCount += 1;
+      results.push({
+        itemId: existing.id,
+        itemName: existing.name,
+        status: "rejected",
+        message:
+          err instanceof MenuServiceError
+            ? err.message
+            : "Unable to update price.",
+      });
+    }
+  }
+
+  return { updatedCount, rejectedCount, results };
+}
+
+/**
+ * Bulk updates menu item availability with per-item validation and partial success.
+ * Archived or missing items are rejected individually without blocking valid items.
+ */
+export async function bulkSetMenuAvailability(
+  itemIds: string[],
+  isAvailable: boolean
+): Promise<BulkMenuResult> {
+  const prisma = getPrisma();
+  const uniqueIds = Array.from(new Set(itemIds));
+
+  const existingItems = await prisma.menuItem.findMany({
+    where: { id: { in: uniqueIds } },
+  });
+  const itemMap = new Map(existingItems.map((item) => [item.id, item]));
+
+  const results: BulkMenuResultItem[] = [];
+  let updatedCount = 0;
+  let rejectedCount = 0;
+
+  for (const id of uniqueIds) {
+    const existing = itemMap.get(id);
+    if (!existing) {
+      rejectedCount += 1;
+      results.push({
+        itemId: id,
+        itemName: "Unknown item",
+        status: "rejected",
+        message: "Menu item not found.",
+      });
+      continue;
+    }
+
+    if (existing.archivedAt !== null) {
+      rejectedCount += 1;
+      results.push({
+        itemId: existing.id,
+        itemName: existing.name,
+        status: "rejected",
+        message: "Archived menu items cannot change availability.",
+      });
+      continue;
+    }
+
+    try {
+      const updated = await prisma.$transaction(async (tx) => {
+        const result = await tx.menuItem.updateMany({
+          where: { id: existing.id, archivedAt: null },
+          data: { isAvailable },
+        });
+        if (result.count === 0) {
+          throw new MenuServiceError(
+            "CONFLICT",
+            "Archived menu items cannot change availability.",
+            409
+          );
+        }
+        return tx.menuItem.findUniqueOrThrow({ where: { id: existing.id } });
+      });
+
+      updatedCount += 1;
+      results.push({
+        itemId: updated.id,
+        itemName: updated.name,
+        status: "updated",
+        message: isAvailable
+          ? "Marked available successfully"
+          : "Marked unavailable successfully",
+        item: toMenuItemDto(updated),
+      });
+    } catch (err) {
+      rejectedCount += 1;
+      results.push({
+        itemId: existing.id,
+        itemName: existing.name,
+        status: "rejected",
+        message:
+          err instanceof MenuServiceError
+            ? err.message
+            : "Unable to update availability.",
+      });
+    }
+  }
+
+  return { updatedCount, rejectedCount, results };
 }
