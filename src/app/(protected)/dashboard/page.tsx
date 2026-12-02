@@ -1,14 +1,21 @@
-
 import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, ShieldCheck } from "lucide-react";
+import { DashboardAnalytics } from "@/components/dashboard/dashboard-analytics";
+import { SlowOrderAlerts } from "@/components/dashboard/slow-order-alerts";
 import { Role } from "@/generated/prisma/enums";
 import { getServerAuthContext } from "@/lib/auth/server";
+import {
+  getDashboardAnalytics,
+  listSlowOrderAlerts,
+} from "@/lib/dashboard/service";
 import { listOrders } from "@/lib/orders/service";
 
 const ROLE_DESCRIPTIONS: Record<Role, string> = {
-  MANAGER: "You are signed in as a Manager.",
-  WAITER: "You are signed in as a Waiter.",
+  MANAGER:
+    "Restaurant-wide analytics, waiter performance, and live slow-order alerts.",
+  WAITER:
+    "Your personal order metrics, served trends, and slow-order alerts.",
 };
 
 const formatCurrency = (paise: number) =>
@@ -27,8 +34,13 @@ async function DashboardContent() {
   const { user } = authResult;
   const roleLabel = user.role === Role.MANAGER ? "Manager" : "Waiter";
 
-  const orders = await listOrders(user.id, user.role);
-  const recentOrders = orders.slice(0, 2);
+  const [analytics, initialAlerts, orders] = await Promise.all([
+    getDashboardAnalytics(user.id, user.role),
+    listSlowOrderAlerts(user.id, user.role),
+    listOrders(user.id, user.role),
+  ]);
+
+  const recentOrders = orders.slice(0, 5);
 
   return (
     <div className="space-y-6">
@@ -55,6 +67,10 @@ async function DashboardContent() {
         </div>
       </section>
 
+      <SlowOrderAlerts initialAlerts={initialAlerts} />
+
+      <DashboardAnalytics analytics={analytics} role={user.role} />
+
       <section className="rounded-xl border border-stone-200 bg-white p-6 shadow-xs dark:border-stone-800 dark:bg-stone-900">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -62,7 +78,7 @@ async function DashboardContent() {
               Recent Orders
             </h2>
             <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-              Your latest restaurant orders
+              Latest active orders you can access
             </p>
           </div>
 
