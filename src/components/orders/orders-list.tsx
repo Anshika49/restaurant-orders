@@ -112,6 +112,7 @@ export function OrdersList({
   >(initialJoinableOrders);
 
   // Filters
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
   const [appliedFilters, setAppliedFilters] =
     useState<FilterState>(EMPTY_FILTERS);
@@ -398,7 +399,6 @@ export function OrdersList({
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <section className="rounded-xl border border-stone-200 bg-white p-6 shadow-xs dark:border-stone-800 dark:bg-stone-900">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-3.5">
@@ -416,18 +416,6 @@ export function OrdersList({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* <button
-              type="button"
-              onClick={() => void refresh()}
-              disabled={loading}
-              aria-label="Refresh orders"
-              className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium text-stone-700 shadow-xs transition-colors hover:bg-stone-100 hover:text-stone-900 disabled:opacity-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
-            >
-              <RefreshCw
-                className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
-              />
-              <span>Refresh</span>
-            </button> */}
             <Link
               href="/orders/new"
               className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-3.5 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-amber-700 focus:ring-2 focus:ring-amber-600/30 focus:outline-none"
@@ -438,7 +426,6 @@ export function OrdersList({
           </div>
         </div>
 
-        {/* Tabs */}
         <div className="mt-5 flex flex-wrap gap-2 border-t border-stone-100 pt-4 dark:border-stone-800">
           <button
             type="button"
@@ -491,51 +478,6 @@ export function OrdersList({
         </div>
       </section>
 
-      {/* Dedicated Daily Orders CSV Export */}
-      <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs dark:border-stone-800 dark:bg-stone-900">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300">
-              <Calendar className="h-4 w-4" />
-            </span>
-            <div>
-              <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-50">
-                Daily Orders CSV Export (IST)
-              </h2>
-              <p className="text-xs text-stone-500 dark:text-stone-400">
-                Exports one row per order line for all authorized orders placed
-                on the selected Asia/Kolkata date.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="daily-export-date" className="sr-only">
-              Daily export date
-            </label>
-            <input
-              id="daily-export-date"
-              type="date"
-              value={dailyDate}
-              onChange={(e) => setDailyDate(e.target.value)}
-              className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm text-stone-900 focus:ring-2 focus:ring-amber-600/30 focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-50"
-            />
-            <button
-              type="button"
-              onClick={() => void handleExportDailyCsv()}
-              disabled={exportingDaily || !dailyDate}
-              className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-3.5 py-1.5 text-sm font-medium text-stone-700 shadow-xs hover:bg-stone-100 disabled:opacity-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
-            >
-              <Download className="h-4 w-4" />
-              <span>
-                {exportingDaily ? "Exporting..." : "Export Daily CSV"}
-              </span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* Alerts */}
       {error && (
         <div
           role="alert"
@@ -554,7 +496,6 @@ export function OrdersList({
         </div>
       )}
 
-      {/* Bulk Order Status Result Panel */}
       {bulkResult && (
         <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs dark:border-stone-800 dark:bg-stone-900">
           <div className="mb-3 flex items-center justify-between">
@@ -598,31 +539,121 @@ export function OrdersList({
         </section>
       )}
 
-      {/* Active Orders Tab */}
       {tab === "active" && (
         <div className="space-y-4">
-          {/* Combined Filters + General Filtered Export */}
-          <form
-            onSubmit={handleApplyFilters}
-            className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs dark:border-stone-800 dark:bg-stone-900"
-          >
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm font-semibold text-stone-900 dark:text-stone-50">
-                <Filter className="h-4 w-4 text-stone-500" />
-                <span>Filter Active Orders</span>
+         
+
+          {selectedIds.size > 0 && (
+            <section className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/30">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="text-sm font-semibold text-amber-950 dark:text-amber-100">
+                    {selectedIds.size}{" "}
+                    {selectedIds.size === 1 ? "order" : "orders"} selected
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds(new Set())}
+                    className="text-xs font-medium text-amber-800 underline hover:text-amber-950 dark:text-amber-300"
+                  >
+                    Clear selection
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <label htmlFor="bulk-order-status" className="sr-only">
+                    Target order status
+                  </label>
+                  <select
+                    id="bulk-order-status"
+                    value={bulkStatus}
+                    onChange={(e) =>
+                      setBulkStatus(e.target.value as OrderStatus)
+                    }
+                    className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-900 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-50"
+                  >
+                    {BULK_TARGET_STATUSES.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  {bulkStatus === OrderStatus.CANCELLED && (
+                    <input
+                      type="text"
+                      value={bulkCancelReason}
+                      onChange={(e) => setBulkCancelReason(e.target.value)}
+                      placeholder="Cancellation reason (optional)"
+                      maxLength={500}
+                      className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-900 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-50"
+                    />
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() => setBulkConfirmOpen(true)}
+                    className="rounded-lg bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+                  >
+                    Apply Bulk Status
+                  </button>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => void handleExportFilteredCsv()}
-                disabled={exportingFiltered}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-200 dark:hover:bg-stone-800"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>
-                  {exportingFiltered ? "Exporting..." : "Export Filtered CSV"}
-                </span>
-              </button>
-            </div>
+            </section>
+          )}
+     {tab === "active" && (
+  <section className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs dark:border-stone-800 dark:bg-stone-900">
+    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          aria-expanded={filtersExpanded}
+          aria-controls="orders-filters-panel"
+          onClick={() => setFiltersExpanded((prev) => !prev)}
+          className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium text-stone-700 shadow-xs transition-colors hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-200 dark:hover:bg-stone-800"
+        >
+          <Filter className="h-4 w-4" />
+          <span>{filtersExpanded ? "Hide Filters" : "More Filters"}</span>
+
+          {hasActiveFilters && (
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+              Active
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void handleExportFilteredCsv()}
+          disabled={exportingFiltered}
+          className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium text-stone-700 shadow-xs transition-colors hover:bg-stone-100 disabled:opacity-50 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-200 dark:hover:bg-stone-800"
+        >
+          <Download className="h-4 w-4" />
+          <span>
+            {exportingFiltered ? "Exporting..." : "Export Filtered CSV"}
+          </span>
+        </button>
+      </div>
+    </div>
+
+    {filtersExpanded && (
+      <div
+        id="orders-filters-panel"
+        className="mt-4 border-t border-stone-200 pt-4 dark:border-stone-700"
+      >
+        {filtersExpanded && (
+            <form
+              id="orders-filters-panel"
+              onSubmit={handleApplyFilters}
+              className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs dark:border-stone-800 dark:bg-stone-900"
+            >
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-semibold text-stone-900 dark:text-stone-50">
+                  <Filter className="h-4 w-4 text-stone-500" />
+                  <span>Filter Active Orders</span>
+                </div>
+              </div>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div>
@@ -771,69 +802,12 @@ export function OrdersList({
               </button>
             </div>
           </form>
-
-          {/* Bulk Action Bar */}
-          {selectedIds.size > 0 && (
-            <section className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/30">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="text-sm font-semibold text-amber-950 dark:text-amber-100">
-                    {selectedIds.size}{" "}
-                    {selectedIds.size === 1 ? "order" : "orders"} selected
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedIds(new Set())}
-                    className="text-xs font-medium text-amber-800 underline hover:text-amber-950 dark:text-amber-300"
-                  >
-                    Clear selection
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <label htmlFor="bulk-order-status" className="sr-only">
-                    Target order status
-                  </label>
-                  <select
-                    id="bulk-order-status"
-                    value={bulkStatus}
-                    onChange={(e) =>
-                      setBulkStatus(e.target.value as OrderStatus)
-                    }
-                    className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-900 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-50"
-                  >
-                    {BULK_TARGET_STATUSES.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-
-                  {bulkStatus === OrderStatus.CANCELLED && (
-                    <input
-                      type="text"
-                      value={bulkCancelReason}
-                      onChange={(e) => setBulkCancelReason(e.target.value)}
-                      placeholder="Cancellation reason (optional)"
-                      maxLength={500}
-                      className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-900 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-50"
-                    />
-                  )}
-
-                  <button
-                    type="button"
-                    disabled={bulkBusy}
-                    onClick={() => setBulkConfirmOpen(true)}
-                    className="rounded-lg bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
-                  >
-                    Apply Bulk Status
-                  </button>
-                </div>
-              </div>
-            </section>
           )}
 
-          {/* Active Orders Table */}
+      </div>
+    )}
+  </section>
+)}
           <section className="rounded-xl border border-stone-200 bg-white shadow-xs dark:border-stone-800 dark:bg-stone-900">
             {orders.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
@@ -960,7 +934,6 @@ export function OrdersList({
         </div>
       )}
 
-      {/* Archived Orders Tab (Manager only) */}
       {isManager && tab === "archived" && (
         <section className="rounded-xl border border-stone-200 bg-white shadow-xs dark:border-stone-800 dark:bg-stone-900">
           {archivedOrders.length === 0 ? (
@@ -1054,7 +1027,6 @@ export function OrdersList({
         </section>
       )}
 
-      {/* Joinable Orders Tab (Waiter only) */}
       {!isManager && tab === "joinable" && (
         <section className="rounded-xl border border-stone-200 bg-white shadow-xs dark:border-stone-800 dark:bg-stone-900">
           {joinableOrders.length === 0 ? (
@@ -1136,7 +1108,51 @@ export function OrdersList({
         </section>
       )}
 
-      {/* Bulk Status Confirmation Dialog */}
+      
+
+      <section className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs dark:border-stone-800 dark:bg-stone-900">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+              <Calendar className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-50">
+                Daily Orders CSV Export (IST)
+              </h2>
+              <p className="text-xs text-stone-500 dark:text-stone-400">
+                Exports one row per order line for all authorized orders placed
+                on the selected Asia/Kolkata date.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="daily-export-date" className="sr-only">
+              Daily export date
+            </label>
+            <input
+              id="daily-export-date"
+              type="date"
+              value={dailyDate}
+              onChange={(e) => setDailyDate(e.target.value)}
+              className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm text-stone-900 focus:ring-2 focus:ring-amber-600/30 focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-50"
+            />
+            <button
+              type="button"
+              onClick={() => void handleExportDailyCsv()}
+              disabled={exportingDaily || !dailyDate}
+              className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-3.5 py-1.5 text-sm font-medium text-stone-700 shadow-xs hover:bg-stone-100 disabled:opacity-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
+            >
+              <Download className="h-4 w-4" />
+              <span>
+                {exportingDaily ? "Exporting..." : "Export Daily CSV"}
+              </span>
+            </button>
+          </div>
+        </div>
+      </section>
+
       <ConfirmOrderActionDialog
         open={bulkConfirmOpen}
         busy={bulkBusy}

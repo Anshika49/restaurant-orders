@@ -89,7 +89,7 @@ export function LoginForm() {
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={showPassword ? "Hide password" : "Show password"}
-            // aria-pressed={showPassword}
+            
             className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-stone-500 transition hover:bg-stone-100 hover:text-stone-700 focus:ring-2 focus:ring-amber-600/30 focus:outline-none dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-200"
           >
             {showPassword ? (

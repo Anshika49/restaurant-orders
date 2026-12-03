@@ -45,7 +45,6 @@ export function DashboardAnalytics({
 
   return (
     <div className="space-y-6">
-      {/* 4 Summary Cards */}
       <section aria-label="Today's summary metrics">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-xs dark:border-stone-800 dark:bg-stone-900">
@@ -110,9 +109,7 @@ export function DashboardAnalytics({
         </div>
       </section>
 
-      {/* Charts Row */}
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Order Status Breakdown */}
         <section className="rounded-xl border border-stone-200 bg-white p-6 shadow-xs dark:border-stone-800 dark:bg-stone-900">
           <h2 className="text-base font-semibold text-stone-900 dark:text-stone-50">
             Order Status Breakdown
@@ -155,7 +152,6 @@ export function DashboardAnalytics({
           )}
         </section>
 
-        {/* 14-Day Order Trend */}
         <section className="rounded-xl border border-stone-200 bg-white p-6 shadow-xs dark:border-stone-800 dark:bg-stone-900">
           <h2 className="text-base font-semibold text-stone-900 dark:text-stone-50">
             14-Day Served Orders Trend
@@ -202,7 +198,6 @@ export function DashboardAnalytics({
         </section>
       </div>
 
-      {/* Waiter Performance */}
       <section className="rounded-xl border border-stone-200 bg-white p-6 shadow-xs dark:border-stone-800 dark:bg-stone-900">
         <div className="mb-4 flex items-center gap-2.5">
           <Users className="h-4 w-4 text-stone-500 dark:text-stone-400" />

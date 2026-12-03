@@ -261,14 +261,12 @@ function toOrderDto(order: OrderWithRelations): OrderDto {
   };
 }
 
-/** Generates a human-readable unique order number. */
 export function generateOrderNumber(): string {
   const timestamp = Date.now();
   const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
   return `ORD-${timestamp}-${suffix}`;
 }
 
-// ─── Service Functions ─────────────────────────────────────────────────────────
 
 function buildOrderVisibilityWhere(
   userId: string,
@@ -333,10 +331,7 @@ function buildOrderFiltersWhere(
   return conditions.length > 0 ? { AND: conditions } : {};
 }
 
-/**
- * Lists active (non-archived) orders visible to the authenticated user,
- * optionally filtered by order number, table, status, primary waiter, and IST date range.
- */
+
 export async function listOrders(
   userId: string,
   role: Role,
@@ -384,9 +379,7 @@ export async function listOrders(
   });
 }
 
-/**
- * Lists distinct primary waiters for orders visible to the authenticated user.
- */
+
 export async function listOrderWaiters(
   userId: string,
   role: Role
@@ -416,9 +409,7 @@ export async function listOrderWaiters(
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/**
- * Lists archived orders (MANAGER only).
- */
+
 export async function listArchivedOrders(
   role: Role
 ): Promise<OrderSummaryDto[]> {
@@ -467,11 +458,7 @@ export async function listArchivedOrders(
   });
 }
 
-/**
- * Lists eligible open orders that a Waiter can self-join as a collaborator.
- * Excludes archived orders, SERVED/CANCELLED orders, orders owned by the waiter,
- * and orders the waiter has already joined.
- */
+
 export async function listJoinableOrders(
   userId: string,
   role: Role
@@ -484,7 +471,14 @@ export async function listJoinableOrders(
   const orders = await prisma.order.findMany({
     where: {
       archivedAt: null,
-      status: { notIn: [OrderStatus.SERVED, OrderStatus.CANCELLED] },
+      status: {
+        in: [
+          OrderStatus.PLACED,
+          OrderStatus.ACCEPTED,
+          OrderStatus.PREPARING,
+          OrderStatus.READY,
+        ],
+      },
       primaryWaiterId: { not: userId },
       collaborators: { none: { userId } },
     },
@@ -509,10 +503,7 @@ export async function listJoinableOrders(
   }));
 }
 
-/**
- * Returns a full order with lines, events, collaborators, and primary waiter.
- * Returns null if the order does not exist or the user may not access it.
- */
+
 export async function getOrder(
   id: string,
   userId: string,
@@ -536,10 +527,7 @@ export interface CreateOrderResult {
   idempotentReplay: boolean;
 }
 
-/**
- * Creates a new order in a single transaction with optional idempotency key.
- * Fetches menu item prices from the DB — never trusts client-supplied prices.
- */
+
 export async function createOrder(
   input: {
     tableNumber: number;
@@ -645,9 +633,7 @@ export async function createOrder(
   }
 }
 
-/**
- * Adds a new line to an existing editable, non-archived order.
- */
+
 export async function addOrderLine(
   orderId: string,
   input: { menuItemId: string; quantity: number },
@@ -727,9 +713,7 @@ export async function addOrderLine(
   });
 }
 
-/**
- * Updates the quantity of an active order line on a non-archived, editable order.
- */
+
 export async function updateLineQuantity(
   orderId: string,
   lineId: string,
@@ -810,9 +794,7 @@ export async function updateLineQuantity(
   });
 }
 
-/**
- * Voids an active order line on a non-archived, editable order.
- */
+
 export async function voidOrderLine(
   orderId: string,
   lineId: string,
@@ -897,13 +879,7 @@ export async function voidOrderLine(
   });
 }
 
-// ─── Phase 6: Lifecycle, Collaboration, Archive/Restore ───────────────────────
 
-/**
- * Transitions an order's status using a guarded conditional update.
- * Enforces PLACED -> ACCEPTED -> PREPARING -> READY -> SERVED
- * and cancellation only from PLACED or ACCEPTED.
- */
 export async function updateOrderStatus(
   orderId: string,
   nextStatus: OrderStatus,
@@ -988,10 +964,6 @@ export async function updateOrderStatus(
   });
 }
 
-/**
- * Self-service collaboration: allows an authenticated WAITER to join an eligible
- * non-archived, non-terminal order that they do not already own or collaborate on.
- */
 export async function joinOrderAsCollaborator(
   orderId: string,
   actorId: string,
@@ -1007,80 +979,94 @@ export async function joinOrderAsCollaborator(
 
   const prisma = getPrisma();
 
-  return prisma.$transaction(async (tx) => {
-    const order = await tx.order.findUnique({
-      where: { id: orderId },
-      include: { collaborators: { select: { userId: true } } },
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({
+        where: { id: orderId },
+        include: { collaborators: { select: { userId: true } } },
+      });
+
+      if (!order) {
+        throw new OrderServiceError("NOT_FOUND", "Order not found.", 404);
+      }
+
+      if (order.archivedAt !== null) {
+        throw new OrderServiceError(
+          "CONFLICT",
+          "Archived orders cannot be joined.",
+          409
+        );
+      }
+
+      if (!isOrderEditable(order.status)) {
+        throw new OrderServiceError(
+          "CONFLICT",
+          "Served or cancelled orders cannot be joined.",
+          409
+        );
+      }
+
+      if (order.primaryWaiterId === actorId) {
+        throw new OrderServiceError(
+          "BAD_REQUEST",
+          "You cannot join your own order as a collaborator.",
+          400
+        );
+      }
+
+      if (order.collaborators.some((c) => c.userId === actorId)) {
+        throw new OrderServiceError(
+          "CONFLICT",
+          "You are already a collaborator on this order.",
+          409
+        );
+      }
+
+      const actor = await tx.user.findUniqueOrThrow({
+        where: { id: actorId },
+        select: { name: true },
+      });
+
+      await tx.orderCollaborator.create({
+        data: {
+          orderId,
+          userId: actorId,
+          addedBy: actorId,
+        },
+      });
+
+      await tx.orderEvent.create({
+        data: {
+          orderId,
+          eventType: OrderEventType.COLLABORATOR_ADDED,
+          actorId,
+          details: {
+            collaboratorId: actorId,
+            collaboratorName: actor.name,
+          },
+        },
+      });
+
+      const updated = await tx.order.findUniqueOrThrow({
+        where: { id: orderId },
+        include: ORDER_FULL_INCLUDE,
+      });
+
+      return toOrderDto(updated);
     });
-
-    if (!order) {
-      throw new OrderServiceError("NOT_FOUND", "Order not found.", 404);
-    }
-
-    if (order.archivedAt !== null) {
-      throw new OrderServiceError(
-        "CONFLICT",
-        "Archived orders cannot be joined.",
-        409
-      );
-    }
-
-    if (!isOrderEditable(order.status)) {
-      throw new OrderServiceError(
-        "CONFLICT",
-        "Served or cancelled orders cannot be joined.",
-        409
-      );
-    }
-
-    if (order.primaryWaiterId === actorId) {
-      throw new OrderServiceError(
-        "BAD_REQUEST",
-        "You cannot join your own order as a collaborator.",
-        400
-      );
-    }
-
-    if (order.collaborators.some((c) => c.userId === actorId)) {
+  } catch (err) {
+    if (
+      err instanceof Prisma.PrismaClientKnownRequestError &&
+      err.code === "P2002"
+    ) {
       throw new OrderServiceError(
         "CONFLICT",
         "You are already a collaborator on this order.",
         409
       );
     }
-
-    const actor = await tx.user.findUniqueOrThrow({
-      where: { id: actorId },
-      select: { name: true },
-    });
-
-    await tx.orderCollaborator.create({
-      data: {
-        orderId,
-        userId: actorId,
-        addedBy: actorId,
-      },
-    });
-
-    await tx.orderEvent.create({
-      data: {
-        orderId,
-        eventType: OrderEventType.COLLABORATOR_ADDED,
-        actorId,
-        details: {
-          collaboratorId: actorId,
-          collaboratorName: actor.name,
-        },
-      },
-    });
-
-    const updated = await tx.order.findUniqueOrThrow({
-      where: { id: orderId },
-      include: ORDER_FULL_INCLUDE,
-    });
-
-    return toOrderDto(updated);
-  });
+    throw err;
+  }
 }
 
 /**

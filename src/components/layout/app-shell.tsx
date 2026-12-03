@@ -107,7 +107,6 @@ export function AppShell({ user, children }: AppShellProps) {
 
   return (
     <div className="flex min-h-screen flex-1 bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
-      {/* Desktop Sidebar */}
       <aside className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-64 md:flex-col md:border-r md:border-stone-200 md:bg-white dark:md:border-stone-800 dark:md:bg-stone-900">
         <div className="flex h-16 shrink-0 items-center gap-3 border-b border-stone-200 px-5 dark:border-stone-800">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
