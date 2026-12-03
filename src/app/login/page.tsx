@@ -20,7 +20,7 @@ export default function LoginPage() {
         <LoginForm />
 
         <p className="border-t border-stone-200 pt-4 text-center text-xs text-stone-500 dark:border-stone-800 dark:text-stone-400">
-          Access is restricted to provisioned managers and waitstaff. Contact
+          Access is restricted to provisioned staff. Contact
           your restaurant manager if you need an account.
         </p>
       </div>

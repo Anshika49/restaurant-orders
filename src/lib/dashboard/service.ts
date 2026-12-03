@@ -31,7 +31,6 @@ const istShortLabelFormatter = new Intl.DateTimeFormat("en-IN", {
   month: "short",
 });
 
-// ─── Analytics DTOs ───────────────────────────────────────────────────────────
 
 export interface DashboardSummaryDto {
   openOrdersCount: number;
@@ -70,7 +69,6 @@ export interface DashboardAnalyticsDto {
   fourteenDayTrend: DailyTrendItemDto[];
 }
 
-// ─── Slow-Order Alert DTOs ────────────────────────────────────────────────────
 
 export interface SlowOrderAlertDto {
   orderId: string;
@@ -91,7 +89,6 @@ export interface AcknowledgeAlertResultDto {
   alertAcknowledgedAt: string;
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function buildVisibilityWhere(
   userId: string,
@@ -133,13 +130,7 @@ const STATUS_LABELS: Record<OrderStatus, string> = {
   [OrderStatus.CANCELLED]: "Cancelled",
 };
 
-// ─── Dashboard Analytics ──────────────────────────────────────────────────────
 
-/**
- * Computes server-side dashboard analytics for the authenticated user.
- * Excludes archived orders consistently across all metrics, charts, and tables.
- * Uses Asia/Kolkata calendar-day boundaries for all date-based calculations.
- */
 export async function getDashboardAnalytics(
   userId: string,
   role: Role
@@ -391,16 +382,7 @@ export async function getDashboardAnalytics(
   };
 }
 
-// ─── Slow-Order Alerts ────────────────────────────────────────────────────────
 
-/**
- * Returns active slow-order alerts visible to the authenticated user.
- * Eligible orders:
- * - Non-archived
- * - Status in PLACED, ACCEPTED, or PREPARING (not READY, SERVED, CANCELLED)
- * - placedAt > 15 minutes ago (server UTC time)
- * - Either never acknowledged OR >= 10 minutes since most recent acknowledgement
- */
 export async function listSlowOrderAlerts(
   userId: string,
   role: Role

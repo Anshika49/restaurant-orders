@@ -416,7 +416,7 @@ export function OrdersList({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
+            {/* <button
               type="button"
               onClick={() => void refresh()}
               disabled={loading}
@@ -427,7 +427,7 @@ export function OrdersList({
                 className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
               />
               <span>Refresh</span>
-            </button>
+            </button> */}
             <Link
               href="/orders/new"
               className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-3.5 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-amber-700 focus:ring-2 focus:ring-amber-600/30 focus:outline-none"

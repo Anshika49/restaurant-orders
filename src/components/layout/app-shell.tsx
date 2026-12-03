@@ -190,6 +190,7 @@ export function AppShell({ user, children }: AppShellProps) {
                 {roleLabel}
               </p>
             </div>
+            
           </aside>
         </div>
       )}
@@ -219,9 +220,6 @@ export function AppShell({ user, children }: AppShellProps) {
 
           <div className="flex shrink-0 items-center gap-3">
             <div className="flex min-w-0 items-center gap-2 text-right">
-              <span className="hidden max-w-[160px] truncate text-sm font-medium text-stone-800 sm:inline dark:text-stone-100">
-                {user.name}
-              </span>
               <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/60 dark:text-amber-200">
                 {roleLabel}
               </span>

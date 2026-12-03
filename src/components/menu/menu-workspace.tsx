@@ -6,6 +6,7 @@ import {
   Archive,
   BookOpen,
   CheckCircle2,
+  CircleSlash,
   Loader2,
   Pencil,
   Plus,
@@ -373,23 +374,7 @@ export function MenuWorkspace({
                   ? "Add items, update INR pricing, toggle availability, or archive and restore menu items."
                   : "Browse current active menu items, INR pricing, and live kitchen availability."}
               </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              disabled={refreshing}
-              onClick={refreshMenu}
-              className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium text-stone-700 shadow-xs transition hover:bg-stone-100 hover:text-stone-900 focus:ring-2 focus:ring-amber-600/30 focus:outline-none disabled:opacity-60 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
-            >
-              <RefreshCw
-                className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-              />
-              <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
-            </button>
-
-            {isManager && (
+               {isManager && (
               <button
                 type="button"
                 onClick={() => setFormDialog({ mode: "create" })}
@@ -399,7 +384,24 @@ export function MenuWorkspace({
                 <span>Add item</span>
               </button>
             )}
+            </div>
           </div>
+
+          {/* <div className="flex flex-wrap items-center"> */}
+            {/* <button
+              type="button"
+              disabled={refreshing}
+              onClick={refreshMenu}
+              className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium text-stone-700 shadow-xs transition hover:bg-stone-100 hover:text-stone-900 focus:ring-2 focus:ring-amber-600/30 focus:outline-none disabled:opacity-60 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+              />
+              <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
+            </button> */}
+
+           
+          {/* </div> */}
         </div>
 
         {/* Summary & Role/Tab Bar */}
@@ -410,7 +412,7 @@ export function MenuWorkspace({
               <span>{availableCount} Available</span>
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-100 px-2.5 py-1 text-stone-600 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300">
-              <Slash className="h-3.5 w-3.5" />
+              <CircleSlash className="h-3.5 w-3.5" />
               <span>{unavailableCount} Unavailable</span>
             </span>
             {isManager && (
